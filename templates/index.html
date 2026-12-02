@@ -415,6 +415,132 @@
                 transition: none !important;
             }
         }
+
+
+        /* ---------- Markdown-rendered AI answers ---------- */
+        .bubble-ai {
+            white-space: normal;
+            line-height: 1.75;
+        }
+
+        .answer-content {
+            color: var(--text);
+            font-size: 14.5px;
+            line-height: 1.8;
+            overflow-wrap: anywhere;
+        }
+
+        .answer-content > *:first-child { margin-top: 0; }
+        .answer-content > *:last-child { margin-bottom: 0; }
+
+        .answer-content p { margin: 0 0 14px; }
+
+        .answer-content h1,
+        .answer-content h2,
+        .answer-content h3,
+        .answer-content h4 {
+            color: var(--accent);
+            line-height: 1.4;
+            margin: 22px 0 10px;
+            font-weight: 700;
+        }
+
+        .answer-content h1 { font-size: 22px; }
+        .answer-content h2 { font-size: 19px; }
+        .answer-content h3 { font-size: 16px; }
+        .answer-content h4 { font-size: 15px; }
+
+        .answer-content strong { color: var(--text); font-weight: 700; }
+        .answer-content em { color: var(--muted); }
+
+        .answer-content ul,
+        .answer-content ol {
+            padding-left: 25px;
+            margin: 10px 0 16px;
+        }
+
+        .answer-content li { margin-bottom: 7px; padding-left: 4px; }
+        .answer-content li::marker { color: var(--accent); }
+
+        .answer-content blockquote {
+            margin: 14px 0;
+            padding: 12px 16px;
+            border-left: 4px solid var(--accent);
+            background: var(--surface);
+            border-radius: 5px;
+            color: var(--muted);
+        }
+
+        .answer-content code {
+            background: var(--surface);
+            color: #60a5fa;
+            padding: 3px 6px;
+            border-radius: 5px;
+            font-size: 13px;
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        }
+
+        .answer-content pre {
+            background: #080d19;
+            color: #e6e9f2;
+            padding: 16px;
+            border-radius: 10px;
+            overflow-x: auto;
+            margin: 14px 0;
+            border: 1px solid var(--border);
+        }
+
+        .answer-content pre code {
+            background: transparent;
+            color: inherit;
+            padding: 0;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .answer-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 16px 0;
+            font-size: 13px;
+            display: block;
+            overflow-x: auto;
+        }
+
+        .answer-content th,
+        .answer-content td {
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            text-align: left;
+            min-width: 100px;
+        }
+
+        .answer-content th {
+            background: var(--surface);
+            color: var(--accent);
+            font-weight: 700;
+        }
+
+        .answer-content tr:nth-child(even) { background: var(--surface); }
+
+        .answer-content hr {
+            border: none;
+            border-top: 1px solid var(--border);
+            margin: 20px 0;
+        }
+
+        .answer-content a {
+            color: var(--accent);
+            text-decoration: underline;
+            overflow-wrap: anywhere;
+        }
+
+        .answer-content img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+        }
+
     </style>
 </head>
 <body>
@@ -482,7 +608,7 @@
                 </div>
                 <div class="bubble bubble-ai">
                     <span class="who">DocAI</span>
-                    {{ message['answer'] }}
+                    <div class="answer-content">{{ message['answer'] }}</div>
                 </div>
             {% else %}
                 <div class="empty-state">
@@ -501,26 +627,53 @@
     </main>
 </div>
 
+<!-- Markdown parser and HTML sanitizer -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+
 <script>
-    // Keep the newest message in view
-    const messages = document.getElementById("messages");
-    messages.scrollTop = messages.scrollHeight;
+    document.addEventListener("DOMContentLoaded", () => {
+        // Render Markdown in every saved AI response.
+        // textContent reads the escaped text safely; DOMPurify sanitizes generated HTML.
+        document.querySelectorAll(".answer-content").forEach((element) => {
+            const markdownText = element.textContent || "";
 
-    // Theme toggle, remembered across visits
-    const root = document.documentElement;
-    const toggle = document.getElementById("themeToggle");
+            if (window.marked && window.DOMPurify) {
+                const renderedHTML = window.marked.parse(markdownText, {
+                    gfm: true,
+                    breaks: true
+                });
 
-    function applyTheme(theme) {
-        root.setAttribute("data-theme", theme);
-        toggle.textContent = theme === "dark" ? "☀️ Light mode" : "🌙 Dark mode";
-    }
+                element.innerHTML = window.DOMPurify.sanitize(renderedHTML);
+            }
+        });
 
-    applyTheme(localStorage.getItem("docai-theme") || "dark");
+        // Keep the newest message in view.
+        const messages = document.getElementById("messages");
+        if (messages) {
+            messages.scrollTop = messages.scrollHeight;
+        }
 
-    toggle.addEventListener("click", () => {
-        const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-        localStorage.setItem("docai-theme", next);
-        applyTheme(next);
+        // Theme toggle, remembered across visits.
+        const root = document.documentElement;
+        const toggle = document.getElementById("themeToggle");
+
+        function applyTheme(theme) {
+            root.setAttribute("data-theme", theme);
+            toggle.textContent =
+                theme === "dark" ? "☀️ Light mode" : "🌙 Dark mode";
+        }
+
+        const savedTheme = localStorage.getItem("docai-theme") || "dark";
+        applyTheme(savedTheme);
+
+        toggle.addEventListener("click", () => {
+            const nextTheme =
+                root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+
+            localStorage.setItem("docai-theme", nextTheme);
+            applyTheme(nextTheme);
+        });
     });
 </script>
 </body>
