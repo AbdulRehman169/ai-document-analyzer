@@ -136,7 +136,7 @@ def clear_history():
     conn.execute("DELETE FROM conversations")
     conn.commit()
     conn.close()
-    session.pop("conversation_id", None) #we use this pop to remove the conversation_id from the session, effectively clearing the current conversation.
+    session.pop("conversation_id", None)
     return redirect(url_for("index"))
 
 
